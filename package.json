@@ -1,0 +1,7 @@
+{
+  "name": "backgammon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "1台の端末で2人で遊ぶバックギャモン",
+  "scripts": { "test": "node --test" }
+}
