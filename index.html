@@ -3,41 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>ふたりのバックギャモン</title>
-<meta name="claude:search" content="A two-player backgammon board game in Japanese, played by two people sharing one phone, tablet or computer. Players roll dice, tap checkers to see legal moves, undo, double the stakes and play matches to 1, 3, 5 or 7 points. Blue felt board in a wooden frame with cream and red checkers on a salmon pink page, laid out sideways on phones. Also called バックギャモン, a tabletop dice race game.">
+<meta name="claude:search" content="A two-player backgammon board game in Japanese, played by two people sharing one phone, tablet or computer. The board fills the whole screen sideways, with dice and buttons in the middle, labelled so both sides can read and reach them. Tap checkers to see legal moves, undo, and pass the turn. Blue felt, wooden frame, cream and red checkers. Also called バックギャモン, a tabletop dice race game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app"><main>
-  <div id="table"><svg id="board" role="group" aria-label="バックギャモンの盤"></svg></div>
-  <div id="side">
-    <header><h1>ふたりの<wbr>バックギャモン</h1><button id="menu" class="quiet">設定</button></header>
-    <section id="players" aria-label="得点"></section>
-    <p id="status" role="status"></p>
-    <div id="actions"></div>
-  </div>
-</main></div>
-
-<dialog id="settings" aria-labelledby="st">
-  <h2 id="st">設定</h2>
-  <label for="n0">白い駒の名前</label><input id="n0" maxlength="10" autocomplete="off">
-  <label for="n1">赤い駒の名前</label><input id="n1" maxlength="10" autocomplete="off">
-  <button id="saveNames">名前を保存して戻る</button>
-  <hr>
-  <label for="target">新しいマッチの長さ</label>
-  <select id="target"><option value="1">1ポイント（1局勝負）</option><option value="3">3ポイント先取</option><option value="5">5ポイント先取</option><option value="7">7ポイント先取</option></select>
-  <button id="newMatch" class="quiet">今の対局をやめて新しく始める</button>
-  <p id="tally"></p>
-</dialog>
-
-<dialog id="resign" aria-labelledby="rt">
-  <h2 id="rt">この局を降参しますか？</h2>
-  <p>相手に渡す負け方を選んでください。</p>
-  <div id="kinds"></div>
-  <button class="quiet" data-close>続ける</button>
-</dialog>
-
+<svg id="board" role="group" aria-label="バックギャモンの盤"></svg>
+<p id="status" role="status"></p>
 <script src="rules.js"></script>
 <script src="app.js"></script>
 </body>

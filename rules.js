@@ -115,13 +115,6 @@
     return found;
   }
 
-  // 勝ち方の倍率: 1=通常 2=ギャモン 3=バックギャモン
-  function winKind(b, winner) {
-    const loser = 1 - winner;
-    if (b.off[loser]) return 1;
-    return farthest(b, loser) >= 19 ? 3 : 2;
-  }
-
-  const api = { initial, clone, own, pips, singles, apply, without, legalMoves, destinations, winKind, barOf, offOf };
+  const api = { initial, clone, own, pips, singles, apply, without, legalMoves, destinations, barOf, offOf };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

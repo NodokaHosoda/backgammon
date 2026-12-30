@@ -48,12 +48,6 @@ test('ゾロ目は1つの駒を4回まで動かせる', () => {
   assert.deepEqual([...d.keys()], [18, 16, 14, 12]);
   assert.equal(d.get(12).length, 4);
 });
-test('ギャモン・バックギャモンの判定', () => {
-  assert.equal(R.winKind(board({ 20: -14 }, [0, 0], [15, 1]), 0), 1);
-  assert.equal(R.winKind(board({ 10: -15 }, [0, 0], [15, 0]), 0), 2);
-  assert.equal(R.winKind(board({ 5: -1, 20: -14 }, [0, 0], [15, 0]), 0), 3);
-  assert.equal(R.winKind(board({ 20: -14 }, [0, 1], [15, 0]), 0), 3);
-});
 test('ランダムな200局が必ず終わり、駒は常に15個', () => {
   const die = () => 1 + Math.floor(Math.random() * 6);
   for (let g = 0; g < 200; g++) {
