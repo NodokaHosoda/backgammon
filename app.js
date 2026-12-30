@@ -83,8 +83,7 @@ const acts = {
 };
 
 /* ---- 盤の描画 ---- */
-const COL = 60, FR = 22, BAR = 58, RAD = 27, TRAY = 66, W = FR * 2 + COL * 12 + BAR + 12 + TRAY;
-let H = 690;
+const COL = 60, FR = 22, BAR = 58, RAD = 27, TRAY = 66, H = 560, W = FR * 2 + COL * 12 + BAR + 12 + TRAY;
 const barX = FR + COL * 6 + BAR / 2, trayX = FR + COL * 12 + BAR + 12;
 const colX = c => FR + COL * c + COL / 2 + (c > 5 ? BAR : 0);
 const isTop = i => i > 11;
@@ -98,7 +97,7 @@ function stackY(i, k, n) {
   return isTop(i) ? d : H - d;
 }
 const barY = (p, k) => H / 2 + (p === 0 ? 1 : -1) * (62 + k * 26);
-const offY = (p, k) => (p === 0 ? H - FR - 12 - k * 15 : FR + 12 + k * 15);
+const offY = (p, k) => (p === 0 ? H - FR - 12 - k * 13 : FR + 12 + k * 13);
 // 一番上の駒の位置
 function spot(at, p) {
   if (at === R.barOf(p)) return [barX, barY(p, G.board.bar[p] - 1)];
@@ -134,8 +133,6 @@ function drawDice() {
   }).join('');
 }
 function draw() {
-  const narrow = $('board').clientWidth < 560;
-  H = narrow ? 1120 : 690;
   const b = G.board, moves = legal(), movable = new Set(moves.map(m => m.from)), T = triLen();
   const mid = H / 2;
   let s = `<rect width="${W}" height="${H}" fill="#7a4326"/><path d="M0 0H${W}L${W - 8} 8H8V${H - 8}L0 ${H}Z" fill="#a4633a"/>
@@ -145,7 +142,7 @@ function draw() {
   for (const p of [1, 0]) {
     const y = p ? FR : mid + 12, at = R.offOf(p), on = p === G.turn && dests.has(at);
     s += `<g ${on ? `data-at="${at}" role="button" tabindex="0"` : ''} aria-label="${COLOR[p]}のゴール ${b.off[p]}個"><rect class="hit" x="${trayX}" y="${y}" width="${TRAY}" height="${mid - 12 - FR}" rx="6" fill="${on ? '#b98a12' : '#43200f'}" ${on ? 'stroke="#ffd83d" stroke-width="4"' : ''}/>
-    ${Array.from({ length: b.off[p] }, (_, k) => `<rect x="${trayX + 6}" y="${offY(p, k) - 6}" width="${TRAY - 12}" height="13" rx="4" fill="${FILL[p][0]}" stroke="${FILL[p][1]}" stroke-width="2"/>`).join('')}
+    ${Array.from({ length: b.off[p] }, (_, k) => `<rect x="${trayX + 6}" y="${offY(p, k) - 6}" width="${TRAY - 12}" height="12" rx="4" fill="${FILL[p][0]}" stroke="${FILL[p][1]}" stroke-width="2"/>`).join('')}
     <text x="${trayX + TRAY / 2}" y="${p ? mid - 32 : mid + 32}" font-size="22" fill="#ffe9c8">${b.off[p] || 'ゴール'}</text></g>`.replace('font-size="22" fill="#ffe9c8">ゴール', 'font-size="20" fill="#ffe9c8">ゴール');
   }
   for (let i = 0; i < 24; i++) {
@@ -252,7 +249,6 @@ $('kinds').addEventListener('click', e => {
   finish(1 - G.turn, +b.dataset.kind, '降参しました');
   commit();
 });
-$('help').onclick = () => $('rules').showModal();
 $('menu').onclick = () => {
   $('n0').value = G.names[0]; $('n1').value = G.names[1]; $('target').value = G.target;
   $('tally').textContent = `通算マッチ成績：${G.names[0]} ${G.wins[0]}勝、${G.names[1]} ${G.wins[1]}勝`;
@@ -270,8 +266,6 @@ function start(data) {
   G = saved?.board ? saved : freshMatch(3, ['わたし', 'だんな'], [0, 0]);
   if (G.phase === 'move') autoSelect();
   render();
-  const ro = new ResizeObserver(() => { if (($('board').clientWidth < 560) !== (H === 1120)) draw(); });
-  ro.observe($('board'));
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => G);

@@ -3,24 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>ふたりのバックギャモン</title>
-<meta name="claude:search" content="A two-player backgammon board game in Japanese, played by two people sharing one phone, tablet or computer. Players roll dice, tap checkers to see legal moves, undo, double the stakes and play matches to 1, 3, 5 or 7 points. Blue felt board in a wooden frame with cream and red checkers on a salmon pink page. Also called バックギャモン, a tabletop dice race game.">
+<meta name="claude:search" content="A two-player backgammon board game in Japanese, played by two people sharing one phone, tablet or computer. Players roll dice, tap checkers to see legal moves, undo, double the stakes and play matches to 1, 3, 5 or 7 points. Blue felt board in a wooden frame with cream and red checkers on a salmon pink page, laid out sideways on phones. Also called バックギャモン, a tabletop dice race game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>ふたりのバックギャモン</h1>
-  <nav><button id="help" class="quiet">ルール</button><button id="menu" class="quiet">設定</button></nav>
-</header>
-<main>
-  <section id="players" aria-label="得点"></section>
-  <svg id="board" role="group" aria-label="バックギャモンの盤"></svg>
-  <section id="panel">
+<div id="app"><main>
+  <div id="table"><svg id="board" role="group" aria-label="バックギャモンの盤"></svg></div>
+  <div id="side">
+    <header><h1>ふたりの<wbr>バックギャモン</h1><button id="menu" class="quiet">設定</button></header>
+    <section id="players" aria-label="得点"></section>
     <p id="status" role="status"></p>
     <div id="actions"></div>
-  </section>
-</main>
+  </div>
+</main></div>
 
 <dialog id="settings" aria-labelledby="st">
   <h2 id="st">設定</h2>
@@ -41,23 +38,6 @@
   <button class="quiet" data-close>続ける</button>
 </dialog>
 
-<dialog id="rules" aria-labelledby="ht">
-  <h2 id="ht">ルール</h2>
-  <h3>目的</h3>
-  <p>自分の駒15個を全部自分の陣地に集め、先に全部ゴールさせた人の勝ちです。白の陣地は右下、赤の陣地は右上。白は右上から左を回って右下へ、赤はその逆に進みます。</p>
-  <h3>駒の動かし方</h3>
-  <p>サイコロ2個の目を、それぞれ1回ずつ使います。1つの駒を続けて動かしても、別の駒に分けても構いません。ゾロ目ならその目を4回使えます。使える目は必ず使います。</p>
-  <h3>ヒット</h3>
-  <p>相手の駒が2個以上ある場所には止まれません。1個だけなら止まれて、その駒は中央のバーに送られます。バーに駒がある人は、まずその駒を盤に戻さないと他の駒を動かせません。</p>
-  <h3>ゴール</h3>
-  <p>自分の駒が全部陣地に入ったら、右端のゴールへ上げられます。目が一番奥の駒より大きいときは、その一番奥の駒を上げます。</p>
-  <h3>得点</h3>
-  <p>普通の勝ちは1点。相手が1個もゴールしていなければギャモンで2点。さらに相手の駒がこちらの陣地かバーに残っていればバックギャモンで3点。</p>
-  <h3>ダブル</h3>
-  <p>自分の番でサイコロを振る前に、賭け点を2倍にする提案ができます。相手が降りたら、上げる前の点数で勝ち。受けたら続行し、次に提案できるのは受けた人だけです。</p>
-  <p>誰かが初めてあと1点で勝ちになった次の1局だけは、ダブルできません（クロフォードルール）。</p>
-  <button data-close>閉じる</button>
-</dialog>
 <script src="rules.js"></script>
 <script src="app.js"></script>
 </body>
