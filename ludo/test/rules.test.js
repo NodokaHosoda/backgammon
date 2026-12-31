@@ -55,9 +55,30 @@ test('ブロックあり: 相手を追い越せないが、同じマスには止
   assert.deepEqual(L.movable(t, 0, 4), [0]);
   assert.deepEqual(L.movable(set({ 0: [2, 4, -1, -1] }), 0, 4, rule), [0, 1]);
 });
+test('ロボットの手: 動ける駒だけを選び、帰す・ゴール・逃げるを優先する', () => {
+  const all = [0, 1, 2, 3], R = L.DEFAULTS;
+  assert.equal(L.choose(L.initial(), 0, 3, R, all), null);
+  assert.equal(L.choose(set({ 0: [2, 20, -1, -1], 2: [31, -1, -1, -1] }), 0, 3, R, all), 0);
+  assert.equal(L.choose(set({ 0: [10, 53, -1, -1] }), 0, 3, R, [0, 2]), 1);
+  assert.equal(L.choose(set({ 0: [5, 40, 56, 56], 2: [12, -1, -1, -1] }), 0, 5, R, [0, 2]), 1);
+});
+test('ロボットはでたらめに動かすより強い', () => {
+  let wins = 0;
+  for (let g = 0; g < 300; g++) {
+    let t = L.initial(), c = g % 2 ? 0 : 2, won = false;
+    while (!won) {
+      const die = 1 + Math.floor(Math.random() * 6), m = L.movable(t, c, die);
+      let again = false;
+      if (m.length) ({ tokens: t, again, won } = L.move(t, c, c ? m[Math.floor(Math.random() * m.length)] : L.choose(t, 0, die, L.DEFAULTS, [0, 2]), die));
+      if (won && c === 0) wins++;
+      if (!again) c = 2 - c;
+    }
+  }
+  assert.ok(wins > 180, `300局中${wins}勝`);
+});
 test('ランダムな200局が必ず終わる', () => {
   for (let g = 0; g < 200; g++) {
-    const seats = L.SEATS[2 + g % 3], rule = { ...L.DEFAULTS, block: g % 2 === 0, exact: g % 5 > 0 };
+    const seats = [[0, 2], [0, 1, 2], [0, 1, 2, 3]][g % 3], rule = { ...L.DEFAULTS, block: g % 2 === 0, exact: g % 5 > 0 };
     let t = L.initial(), k = 0, n = 0, won = false;
     while (!won) {
       assert.ok(++n < 20000);

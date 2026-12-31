@@ -2,7 +2,6 @@
 // 色 0〜3 は左上から時計回り。駒の位置: -1=陣地、0〜50=外周、51〜55=自分の色の道、56=ゴール
 (function (root) {
   const GOAL = 56, HOME = -1;
-  const SEATS = { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] };
 
   // 外周52マスの座標 [列, 行]（15×15）。色0のスタートから時計回り
   const RING = [];
@@ -49,6 +48,31 @@
   }
   const onCourse = (tokens, color) => tokens[color].some(p => p !== HOME && p !== GOAL);
 
-  const api = { GOAL, HOME, SEATS, DEFAULTS, RING, ringIndex, cell, initial, movable, move, onCourse };
+  // 外周のマス at にいる color の駒を、次の1投で帰せる相手の駒の数
+  function threats(tokens, color, at, seats) {
+    let n = 0;
+    for (const c of seats) if (c !== color) for (const p of tokens[c]) {
+      if (p === HOME) { if (at === c * 13) { n++; break; } } // 6で出てくる
+      else for (let d = 1; d <= 6 && p + d <= 50; d++) if (ringIndex(c, p + d) === at) n++;
+    }
+    return n;
+  }
+  // ロボットの手。ゴール、相手を帰す、駒を出す、危ない場所から逃げる、の順に重く見る
+  function choose(tokens, color, die, rule, seats) {
+    let best = null, top = -Infinity;
+    for (const i of movable(tokens, color, die, rule)) {
+      const from = tokens[color][i], r = move(tokens, color, i, die);
+      const risk = (t, pos) => { const at = ringIndex(color, pos); return at === null ? 0 : Math.min(2, threats(t, color, at, seats)) * (8 + pos * .5); };
+      let score = r.to * .1 + risk(tokens, from) - risk(r.tokens, r.to);
+      if (r.to === GOAL) score += 60;
+      else if (r.to > 50 && from <= 50) score += 25;
+      if (from === HOME) score += 35;
+      for (const [c, k] of r.hits) score += 30 + tokens[c][k];
+      if (score > top) { top = score; best = i; }
+    }
+    return best;
+  }
+
+  const api = { GOAL, HOME, DEFAULTS, RING, ringIndex, cell, initial, movable, move, onCourse, choose };
   if (typeof module !== 'undefined') module.exports = api; else root.Ludo = api;
 })(this);

@@ -8,10 +8,11 @@ const CREAM = '#fff4da', DARK = '#3b0f1c';
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// phase: start（人数を選ぶ） → roll → move → … → over
+// phase: start（席を決める） → roll → move → … → over
 let G, busy = false, asking = false, shown = null, thrown = null;
 // tries は、駒を出すためにこの番で振った回数
-const blank = () => ({ phase: 'start', seats: [], turn: 0, tokens: L.initial(), die: 0, tries: 0, tilt: 0, rule: { ...L.DEFAULTS, ...G?.rule } });
+// kinds は席ごとの担当（human / bot / none）
+const blank = () => ({ phase: 'start', seats: [], turn: 0, tokens: L.initial(), die: 0, tries: 0, tilt: 0, rule: { ...L.DEFAULTS, ...G?.rule }, kinds: G?.kinds ?? ['human', 'bot', 'human', 'bot'] });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch {} }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 const RULES = { // 設定の選択肢 [値, 表示]
@@ -21,6 +22,10 @@ const RULES = { // 設定の選択肢 [値, 表示]
 };
 const RULE_NAME = { start: 'スタート', block: 'ブロック', exact: 'ゴール' };
 const me = () => G.seats[G.turn] ?? 2;
+const isBot = c => G.kinds[c] === 'bot';
+const playing = () => [0, 1, 2, 3].filter(c => G.kinds[c] !== 'none');
+// 画面を見せる相手。ロボットの番なら人のほうを向ける
+const viewer = () => (isBot(me()) ? G.seats.find(c => !isBot(c)) ?? 2 : me());
 
 /* ---- 進行 ---- */
 function nextTurn() { Object.assign(G, { turn: (G.turn + 1) % G.seats.length, phase: 'roll', tries: 0 }); }
@@ -39,23 +44,35 @@ async function roll() {
 }
 // 出た目で動かせる駒を調べる。選ぶ余地がなければ自動で進める
 async function resolve() {
-  busy = true;
-  const can = L.movable(G.tokens, me(), G.die, G.rule);
+  const color = me(), bot = isBot(color), can = L.movable(G.tokens, color, G.die, G.rule);
   if (!can.length) {
     draw();
     const more = triesLeft() > 0;
-    await sleep(more ? 450 : 850);
+    await sleep(more ? 450 : bot ? 550 : 850);
     if (more) G.phase = 'roll'; else nextTurn();
-  } else if (new Set(can.map(i => G.tokens[me()][i])).size === 1) {
+  } else if (bot || new Set(can.map(i => G.tokens[color][i])).size === 1) {
     draw();
     await sleep(350);
-    await walk(can[0]);
+    await walk(bot ? L.choose(G.tokens, color, G.die, G.rule, G.seats) : can[0]);
   }
+}
+// 時間のかかる処理はここを通す。終わったら保存し、次がロボットなら続ける
+async function work(fn) {
+  busy = true;
+  await fn();
   busy = false;
   save(); draw();
+  go();
+}
+function go() {
+  if (busy || asking || G.phase !== 'roll' || !isBot(me())) return;
+  work(async () => {
+    draw();
+    await sleep(350);
+    if (!asking) await roll(); // メニューを開いている間は待つ
+  });
 }
 async function walk(i) {
-  busy = true;
   const color = me(), from = G.tokens[color][i], r = L.move(G.tokens, color, i, G.die);
   shown = G.tokens.map(t => [...t]);
   for (let p = from + 1; p <= r.to; p++) {
@@ -75,11 +92,13 @@ async function walk(i) {
   if (r.won) G.phase = 'over';
   else if (r.again) G.phase = 'roll';
   else nextTurn();
-  busy = false;
 }
 const acts = {
-  begin(n) {
-    G = { ...blank(), phase: 'roll', seats: L.SEATS[n], turn: Dice.random(+n) };
+  seat(c) { G.kinds[c] = { human: 'bot', bot: 'none', none: 'human' }[G.kinds[c]]; },
+  begin() {
+    const seats = playing();
+    if (seats.length < 2) return;
+    G = { ...blank(), phase: 'roll', seats, turn: Dice.random(seats.length) };
     if (G.rule.start === 'out') for (const c of G.seats) G.tokens[c][0] = 0;
   },
   rule(key) {
@@ -105,7 +124,7 @@ function hop(color, i, [x0, y0], time) {
 }
 function throwDie() {
   if (calm()) return Promise.resolve();
-  thrown = Dice.thrown(G.die, dieColor(me()), G.tilt, 5 + Math.random() * .8, 1250);
+  thrown = Dice.thrown(G.die, dieColor(me()), G.tilt, 5 + Math.random() * .8, isBot(me()) ? 850 : 1250);
   draw();
   return new Promise(done => {
     const began = performance.now();
@@ -156,14 +175,18 @@ const star = (r, fill, edge, w) => `<path d="${Array.from({ length: 10 }, (_, k)
 const ICON = {
   home: line('M-25 -1L0 -24L25 -1M-17 -6V22H17V-6', '#102c47'),
   again: line('M20 -9a22 22 0 1 0 0 18M23 -25v17h-17', DARK),
+  human: `<circle cy="-20" r="17" fill="${DARK}"/><path d="M-32 32a32 30 0 0 1 64 0Z" fill="${DARK}"/>`,
+  bot: `<path d="M0 -26V-38" stroke="${DARK}" stroke-width="6"/><circle cy="-40" r="6" fill="${DARK}"/><rect x="-31" y="-27" width="62" height="52" rx="13" fill="${DARK}"/><path d="M-39 -8V10M39 -8V10" stroke="${DARK}" stroke-width="7" stroke-linecap="round"/><circle cx="-13" cy="-7" r="7.5" fill="#fff"/><circle cx="13" cy="-7" r="7.5" fill="#fff"/><path d="M-12 13H12" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+  none: line('M-15 -15L15 15M15 -15L-15 15', '#a08a72', 7),
+  play: `<path d="M-15 -25L27 0L-15 25Z" fill="${DARK}" stroke="${DARK}" stroke-width="6" stroke-linejoin="round"/>`,
   close: line('M-17 -17L17 17M17 -17L-17 17', '#102c47')
 };
 const button = (act, v, label, x, w, svg, fill = '#ffd83d') => `<g data-act="${act}" data-v="${v}" role="button" tabindex="0" aria-label="${label}" transform="translate(${x} 0)"><rect x="${-w / 2}" y="-41" width="${w}" height="96" rx="48" fill="#0006"/><rect class="hit" x="${-w / 2}" y="-48" width="${w}" height="96" rx="48" fill="${fill}"/>${svg}</g>`;
 
 function ruleButton(key, x) {
   const value = RULES[key].find(r => r[0] === G.rule[key])[1];
-  return `<g data-act="rule" data-v="${key}" role="button" tabindex="0" aria-label="${RULE_NAME[key]}：${value}" transform="translate(${x} 0)"><rect class="hit" x="-94" y="-44" width="188" height="88" rx="24" fill="#8fc0e6"/>
-  <text y="-17" font-size="21" fill="#102c47">${RULE_NAME[key]}</text><text y="15" font-size="29" fill="#102c47">${value}</text></g>`;
+  return `<g data-act="rule" data-v="${key}" role="button" tabindex="0" aria-label="${RULE_NAME[key]}：${value}" transform="translate(${x} 0)"><rect class="hit" x="-76" y="-44" width="152" height="88" rx="24" fill="#8fc0e6"/>
+  <text y="-17" font-size="20" fill="#102c47">${RULE_NAME[key]}</text><text y="14" font-size="26" fill="#102c47">${value}</text></g>`;
 }
 function boardSvg() {
   const sq = (x, y, fill) => `<rect x="${x * U}" y="${y * U}" width="${U}" height="${U}" fill="${fill}" stroke="#c9a877" stroke-width="1.5"/>`;
@@ -174,11 +197,12 @@ function boardSvg() {
   });
   for (let c = 0; c < 4; c++) {
     for (let p = 51; p < 56; p++) s += sq(...L.cell(c, p), C[c][0]);
-    const [x, y] = turnBy(-4.5 * U, -4.5 * U, c).map(v => v + S / 2), on = !G.seats.length || G.seats.includes(c);
+    const [x, y] = turnBy(-4.5 * U, -4.5 * U, c).map(v => v + S / 2), on = G.phase === 'start' ? G.kinds[c] !== 'none' : G.seats.includes(c);
     const now = G.phase !== 'start' && G.phase !== 'over' && me() === c;
     s += `<g opacity="${on ? 1 : .4}"><rect x="${x - 3 * U}" y="${y - 3 * U}" width="${6 * U}" height="${6 * U}" fill="${C[c][0]}"/>
     <rect x="${x - 2.55 * U}" y="${y - 2.55 * U}" width="${5.1 * U}" height="${5.1 * U}" rx="26" fill="${CREAM}"/>
     ${on ? [0, 1, 2, 3].map(i => `<circle cx="${x + (i % 2 ? 1 : -1) * 1.62 * U}" cy="${y + (i > 1 ? 1 : -1) * 1.62 * U}" r="21" fill="${C[c][2]}" opacity=".6"/>`).join('') : ''}</g>`;
+    if (G.phase !== 'start' && on && isBot(c) && !now) s += at(x, y, `<g opacity=".3">${ICON.bot}</g>`);
     if (now) s += `<rect class="pulse" x="${x - 2.78 * U}" y="${y - 2.78 * U}" width="${5.56 * U}" height="${5.56 * U}" rx="32" fill="none" stroke="#fff" stroke-width="8"/>`;
     const pts = [[-1.5 * U, -1.5 * U], [0, 0], [-1.5 * U, 1.5 * U]].map(p => turnBy(...p, c).map(v => v + S / 2).join(' '));
     s += `<path d="M${pts.join('L')}Z" fill="${C[c][0]}" stroke="${CREAM}" stroke-width="2"/>`;
@@ -190,7 +214,7 @@ function dieSvg() {
   const c = me(), [x, y] = yard(c);
   if (thrown) return at(x, y, '<g id="thrown"></g>');
   if (G.phase === 'move') return at(x, y, Dice.still(0, 0, G.die, dieColor(c), false, G.tilt));
-  if (busy || asking) return '';
+  if (busy || asking || isBot(c)) return Dice.still(x, y, G.die || 5, dieColor(c), false, -10);
   // 振る前は、陣地のどこを押しても振れる
   const n = triesLeft(), dots = Array.from({ length: n }, (_, k) => `<circle cx="${x + (k - (n - 1) / 2) * 20}" cy="${y + (c < 2 ? -58 : 58)}" r="6" fill="${C[c][1]}"/>`).join('');
   return `<g data-act="roll" role="button" tabindex="0" aria-label="${NAME[c]}の番。サイコロを振る${n ? `（あと${n}回）` : ''}"><rect class="hit" x="${x - 3 * U}" y="${y - 3 * U}" width="${6 * U}" height="${6 * U}" fill="transparent"/>${Dice.still(x, y, G.die || 5, dieColor(c), false, -10)}${dots}</g>`;
@@ -206,9 +230,15 @@ function tokensSvg() {
 }
 function overlaySvg() {
   const veil = `<rect width="${W}" height="${H}" fill="#1a060c" opacity=".55"/>`, sub = '#8fc0e6', cx = W / 2, cy = H / 2;
-  if (asking) return veil + at(cx, cy, button('home', '', 'ホームに戻る', -130, 112, ICON.home, sub) + button('next', '', '最初からやり直す', 0, 112, ICON.again) + button('cancel', '', '続ける', 130, 112, ICON.close, sub), face(me()));
-  if (G.phase === 'start') return veil + at(cx, cy + 190, Object.keys(RULES).map((key, k) => ruleButton(key, (k - 1) * 200)).join('')) + [2, 3, 4].map((n, k) => at(cx, cy - 200 + k * 116, button('begin', n, `${n}人で遊ぶ`, 0, 290, L.SEATS[n].map((c, j) => at((j - (n - 1) / 2) * 60, 0, pawn(c), ' scale(1.5)')).join('')))).join('');
-  if (G.phase === 'over') return veil + at(cx, cy, button('next', '', `${NAME[me()]}の勝ち。もう一局`, 0, 290, at(-86, 0, star(32, '#fff', DARK, 4)) + at(0, 0, pawn(me()), ' scale(2.1)') + at(86, 0, ICON.again)), face(me()));
+  if (asking) return veil + at(cx, cy, button('home', '', 'ホームに戻る', -130, 112, ICON.home, sub) + button('next', '', '最初からやり直す', 0, 112, ICON.again) + button('cancel', '', '続ける', 130, 112, ICON.close, sub), face(viewer()));
+  if (G.phase === 'start') {
+    const LABEL = { human: '人', bot: 'ロボット', none: 'なし' };
+    const seat = c => { const [x, y] = yard(c), k = G.kinds[c]; return at(x, y, `<g data-act="seat" data-v="${c}" role="button" tabindex="0" aria-label="${NAME[c]}の席：${LABEL[k]}"><rect x="-92" y="-85" width="184" height="184" rx="34" fill="#0005"/><rect class="hit" x="-92" y="-92" width="184" height="184" rx="34" fill="${k === 'none' ? '#d9c8ab' : C[c][2]}" stroke="${C[c][0]}" stroke-width="8"/><g transform="scale(${k === 'none' ? 1.3 : 1.65})">${ICON[k]}</g></g>`); };
+    const ok = playing().length > 1;
+    return `<rect width="${W}" height="${H}" fill="#1a060c" opacity=".4"/>` + [0, 1, 2, 3].map(seat).join('') +
+      at(cx, cy, Object.keys(RULES).map((key, k) => ruleButton(key, -216 + k * 160)).join('') + `<g opacity="${ok ? 1 : .35}">${button('begin', '', 'はじめる', 236, 112, ICON.play)}</g>`);
+  }
+  if (G.phase === 'over') return veil + at(cx, cy, button('next', '', `${NAME[me()]}の勝ち。もう一局`, 0, 290, at(-86, 0, star(32, '#fff', DARK, 4)) + at(0, 0, pawn(me()), ' scale(2.1)') + at(86, 0, ICON.again)), face(viewer()));
   return '';
 }
 function draw() {
@@ -218,19 +248,21 @@ function draw() {
   $('board').setAttribute('viewBox', `0 0 ${W} ${H}`);
   const over = overlaySvg();
   // 人数選びと勝ちの画面でもホームへ戻れるよう、メニューは一番手前に置く
-  $('board').innerHTML = at(ox, oy, boardSvg()) + tokensSvg() + dieSvg() + over + menu;
-  $('status').textContent = G.phase === 'start' ? '人数を選んでください' : G.phase === 'over' ? `${NAME[me()]}の勝ちです` : thrown ? '' : `${NAME[me()]}の番です${G.phase === 'move' ? `。出た目は${G.die}` : ''}`;
+  $('board').innerHTML = at(ox, oy, boardSvg()) + `<g>${tokensSvg()}</g>` + dieSvg() + over + menu;
+  $('status').textContent = G.phase === 'start' ? '席ごとに、人・ロボット・なしを選んでください' : G.phase === 'over' ? `${NAME[me()]}の勝ちです` : thrown ? '' : `${NAME[me()]}の番です${G.phase === 'move' ? `。出た目は${G.die}` : ''}`;
 }
 
 /* ---- 操作 ---- */
 async function press(g) {
-  if (busy) return;
   const { act, v } = g.dataset;
+  if (act === 'roll' || act === 'token') { if (!busy) await work(() => acts[act](v)); return; }
+  // メニューはロボットの番でもすぐ開ける。やり直しは、動いている駒が止まってから
+  if (act === 'next') while (busy) await sleep(40);
   asking = false;
-  busy = act === 'roll' || act === 'token';
-  await acts[act](v);
-  busy = false;
-  save(); draw();
+  acts[act](v);
+  if (!busy) save();
+  draw();
+  go();
 }
 $('board').addEventListener('click', e => { const g = e.target.closest('[role=button]'); if (g) press(g); });
 $('board').addEventListener('keydown', async e => {
@@ -242,9 +274,14 @@ $('board').addEventListener('keydown', async e => {
 });
 
 const old = load();
-G = old?.tokens ? { ...blank(), ...old } : blank();
+G = blank();
+if (old?.tokens) {
+  G = { ...G, ...old };
+  // ロボットがなかった版の対局は、全員を人として続ける
+  if (!old.kinds && G.seats.length) G.kinds = [0, 1, 2, 3].map(c => (G.seats.includes(c) ? 'human' : 'none'));
+}
 draw();
-if (G.phase === 'move') resolve();
+if (G.phase === 'move') work(resolve); else go();
 const ro = new ResizeObserver(() => { if (!busy) draw(); });
 ro.observe($('board'));
 }
