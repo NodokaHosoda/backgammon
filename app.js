@@ -132,7 +132,7 @@ function drawDice() {
     return dieSvg(diceX() + (k ? 45 : -45), v, G.turn, j < 0, tilt[k]);
   }).join('');
 }
-// 盤の中央のボタン。向かい合った2人のどちらからも分かるよう、文字でなく絵で示す（label は読み上げ用）
+// 盤の中央のボタン。文字でなく絵で示す（label は読み上げ用）
 const at = (x, y, inner, more = '') => `<g transform="translate(${x} ${y})${more}">${inner}</g>`;
 const line = (d, color, w = 8) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const DARK = '#3b0f1c';
@@ -148,9 +148,12 @@ const ICON = {
   stop: () => `<circle r="25" fill="#fff" stroke="#c9303c" stroke-width="8"/>` + line('M-17 -17L17 17', '#c9303c'),
   star: () => `<path d="${Array.from({ length: 10 }, (_, k) => { const r = k % 2 ? 13 : 30, t = Math.PI * (k / 5 - .5); return (k ? 'L' : 'M') + (r * Math.cos(t)).toFixed(1) + ' ' + (r * Math.sin(t)).toFixed(1); }).join('')}Z" fill="#fff" stroke="${DARK}" stroke-width="4" stroke-linejoin="round"/>`
 };
+// 赤の人は盤の上側に座るので、赤に見せるものは180度回す
+const facing = () => (G.phase === 'over' ? G.winner : G.phase === 'opening' ? 0 : G.turn);
+const face = (p, x, y, svg) => (p ? `<g transform="rotate(180 ${x} ${y})">${svg}</g>` : svg);
 function button(act, label, x, w, icons, fill = '#ffd83d') {
   const y = H / 2;
-  return `<g data-act="${act}" role="button" tabindex="0" aria-label="${label}"><rect x="${x - w / 2}" y="${y - 40}" width="${w}" height="92" rx="46" fill="#0005"/>
+  return `<g data-act="${act}" role="button" tabindex="0" aria-label="${label}"><rect x="${x - w / 2}" y="${y - (facing() ? 52 : 40)}" width="${w}" height="92" rx="46" fill="#0005"/>
   <rect class="hit" x="${x - w / 2}" y="${y - 46}" width="${w}" height="92" rx="46" fill="${fill}"/>
   <g aria-hidden="true">${icons.map(([dx, svg]) => at(x + dx, y, svg)).join('')}</g></g>`;
 }
@@ -179,7 +182,7 @@ function draw() {
     ${Array.from({ length: b.off[p] }, (_, k) => `<rect x="${tx + 6}" y="${offY(p, k) - 6}" width="${TRAY - 12}" height="11.5" rx="4" fill="${FILL[p][0]}" stroke="${FILL[p][1]}" stroke-width="2"/>`).join('')}</g>`;
   }
   if (G.phase !== 'opening' && G.phase !== 'over' && !asking && !rolling) s += `<g data-act="ask" role="button" tabindex="0" aria-label="最初からやり直す"><rect class="hit" x="${tx}" y="${mid - 31}" width="${TRAY}" height="62" rx="18" fill="#a4633a"/>
-    <path d="M${tx + TRAY / 2 + 15} ${mid - 6}a16 16 0 1 0 0 12M${tx + TRAY / 2 + 17} ${mid - 18}v13h-13" fill="none" stroke="#ffe9c8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    ${face(facing(), tx + TRAY / 2, mid, `<path d="M${tx + TRAY / 2 + 15} ${mid - 6}a16 16 0 1 0 0 12M${tx + TRAY / 2 + 17} ${mid - 18}v13h-13" fill="none" stroke="#ffe9c8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)}</g>`;
   for (let i = 0; i < 24; i++) {
     const x = ptX(i), top = isTop(i), y0 = top ? FR : H - FR, y1 = top ? FR + T : H - FR - T, w = COL / 2 - 2;
     const p = b.points[i] > 0 ? 0 : 1, n = Math.abs(b.points[i]);
@@ -192,7 +195,7 @@ function draw() {
       s += checker(x, stackY(i, k, n), p, last && anim?.to === i ? 'moving' : '', last && can && (sel === null || sel === i));
     }
     if (go) s += `<circle cx="${x}" cy="${stackY(i, Math.max(0, n - 1), n)}" r="12" fill="#fff" stroke="#3b0f1c" stroke-width="4"/>`;
-    else if (n > 5) s += `<text x="${x}" y="${stackY(i, n - 1, n)}" font-size="25" fill="${INK[p]}"${n === 6 || n === 9 ? ' text-decoration="underline"' : ''}>${n}</text>`;
+    else if (n > 5) s += face(p, x, stackY(i, n - 1, n), `<text x="${x}" y="${stackY(i, n - 1, n)}" font-size="25" fill="${INK[p]}"${n === 6 || n === 9 ? ' text-decoration="underline"' : ''}>${n}</text>`);
     s += '</g>';
   }
   for (const p of [0, 1]) if (b.bar[p]) {
@@ -201,7 +204,7 @@ function draw() {
   }
   const svg = $('board');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = s + drawDice() + drawButtons(movable.size);
+  svg.innerHTML = s + drawDice() + face(facing(), FR + COL * 3, mid, drawButtons(movable.size));
   const el = svg.querySelector('.moving');
   if (el && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
     const [x, y] = spot(anim.to, anim.player);
