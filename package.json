@@ -1,7 +1,7 @@
 {
-  "name": "backgammon",
+  "name": "board-games",
   "version": "1.0.0",
   "private": true,
-  "description": "1台の端末で2人で遊ぶバックギャモン",
+  "description": "1台の端末で2人で遊ぶボードゲーム集",
   "scripts": { "test": "node --test" }
 }

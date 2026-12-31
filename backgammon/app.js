@@ -63,6 +63,7 @@ const acts = {
   end() { tilt = [0, 0]; Object.assign(G, { turn: 1 - G.turn, phase: 'roll', roll: [], dice: [], undo: [], opening: null }); select(null); },
   next() { G = freshGame(); select(null); },
   ask() { asking = true; },
+  home() { location.href = '../index.html'; },
   cancel() {}
 };
 
@@ -142,6 +143,7 @@ const ICON = {
   both: () => at(0, 0, `${faceSvg(5, 0)}<clipPath id="half"><path d="M0 -33H33V33H0Z"/></clipPath><g clip-path="url(#half)">${faceSvg(5, 1)}</g>`, ' rotate(-10)'),
   undo: () => line('M-22 -10H8a17 17 0 0 1 0 34H-12M-8 -25L-23 -10L-8 5', '#102c47'),
   again: () => line('M20 -9a22 22 0 1 0 0 18M23 -25v17h-17', DARK),
+  home: () => line('M-25 -1L0 -24L25 -1M-17 -6V22H17V-6', '#102c47'),
   close: () => line('M-17 -17L17 17M17 -17L-17 17', '#102c47'),
   piece: p => at(0, 0, checker(0, 0, p), ` scale(${28 / RAD})`),
   check: () => line('M-24 2L-7 19L25 -17', DARK, 11),
@@ -160,7 +162,7 @@ function button(act, label, x, w, icons, fill = '#ffd83d') {
 function drawButtons(any) {
   if (rolling) return '';
   const cx = FR + COL * 3, sub = '#8fc0e6';
-  if (asking) return button('next', '最初からやり直す', cx - 70, 116, [[0, ICON.again()]]) + button('cancel', '続ける', cx + 70, 116, [[0, ICON.close()]], sub);
+  if (asking) return button('home', 'ホームに戻る', cx - 120, 108, [[0, ICON.home()]], sub) + button('next', '最初からやり直す', cx, 108, [[0, ICON.again()]]) + button('cancel', '続ける', cx + 120, 108, [[0, ICON.close()]], sub);
   if (G.phase === 'opening') return button('open', G.opening ? '同じ目なのでもう一度振る' : '先手を決める', cx, 130, [[0, ICON.both()]]);
   if (G.phase === 'roll') return button('roll', 'サイコロを振る', cx, 130, [[0, ICON.die(G.turn)]]);
   if (G.phase === 'over') return button('next', `${COLOR[G.winner]}の勝ち。もう一局`, cx, 270, [[-82, ICON.star()], [-8, at(0, 0, ICON.piece(G.winner), ' scale(1.25)')], [78, ICON.again()]]);
@@ -181,8 +183,8 @@ function draw() {
     s += `<g ${on ? `data-at="${at}" role="button" tabindex="0"` : ''} aria-label="${COLOR[p]}のゴール ${b.off[p]}個"><rect class="hit" x="${tx}" y="${y}" width="${TRAY}" height="${h}" rx="8" fill="${on ? '#ffd83d' : '#43200f'}"/>
     ${Array.from({ length: b.off[p] }, (_, k) => `<rect x="${tx + 6}" y="${offY(p, k) - 6}" width="${TRAY - 12}" height="11.5" rx="4" fill="${FILL[p][0]}" stroke="${FILL[p][1]}" stroke-width="2"/>`).join('')}</g>`;
   }
-  if (G.phase !== 'opening' && G.phase !== 'over' && !asking && !rolling) s += `<g data-act="ask" role="button" tabindex="0" aria-label="最初からやり直す"><rect class="hit" x="${tx}" y="${mid - 31}" width="${TRAY}" height="62" rx="18" fill="#a4633a"/>
-    ${face(facing(), tx + TRAY / 2, mid, `<path d="M${tx + TRAY / 2 + 15} ${mid - 6}a16 16 0 1 0 0 12M${tx + TRAY / 2 + 17} ${mid - 18}v13h-13" fill="none" stroke="#ffe9c8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)}</g>`;
+  if (!asking && !rolling) s += `<g data-act="ask" role="button" tabindex="0" aria-label="メニュー"><rect class="hit" x="${tx}" y="${mid - 31}" width="${TRAY}" height="62" rx="18" fill="#a4633a"/>
+    ${at(tx + TRAY / 2, mid, line('M-17 -13H17M-17 0H17M-17 13H17', '#ffe9c8', 5))}</g>`;
   for (let i = 0; i < 24; i++) {
     const x = ptX(i), top = isTop(i), y0 = top ? FR : H - FR, y1 = top ? FR + T : H - FR - T, w = COL / 2 - 2;
     const p = b.points[i] > 0 ? 0 : 1, n = Math.abs(b.points[i]);
