@@ -132,23 +132,37 @@ function drawDice() {
     return dieSvg(diceX() + (k ? 45 : -45), v, G.turn, j < 0, tilt[k]);
   }).join('');
 }
-// 盤の中央のボタン。向かい合った2人が読めるよう、文字を上下両方の向きで入れる
-function button(act, label, x, w, fill, ink, size = 27) {
-  const y = H / 2, t = `<text x="${x}" y="${y + 23}" font-size="${size}" fill="${ink}">${label}</text>`;
-  return `<g data-act="${act}" role="button" tabindex="0" aria-label="${label}"><rect x="${x - w / 2}" y="${y - 42}" width="${w}" height="92" rx="24" fill="#0005"/>
-  <rect class="hit" x="${x - w / 2}" y="${y - 47}" width="${w}" height="92" rx="24" fill="${fill}"/>
-  <path d="M${x - w / 2 + 24} ${y - 1}h${w - 48}" stroke="${ink}" stroke-opacity=".25" stroke-width="2"/>
-  <g aria-hidden="true">${t}<g transform="rotate(180 ${x} ${y - 1})">${t}</g></g></g>`;
+// 盤の中央のボタン。向かい合った2人のどちらからも分かるよう、文字でなく絵で示す（label は読み上げ用）
+const at = (x, y, inner, more = '') => `<g transform="translate(${x} ${y})${more}">${inner}</g>`;
+const line = (d, color, w = 8) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const DARK = '#3b0f1c';
+const ICON = {
+  dice: (p, q) => at(-34, 2, faceSvg(5, p), ' rotate(-12) scale(.84)') + at(34, -2, faceSvg(3, q), ' rotate(14) scale(.84)'),
+  undo: () => line('M-22 -10H8a17 17 0 0 1 0 34H-12M-8 -25L-23 -10L-8 5', '#102c47'),
+  again: () => line('M20 -9a22 22 0 1 0 0 18M23 -25v17h-17', DARK),
+  close: () => line('M-17 -17L17 17M17 -17L-17 17', '#102c47'),
+  piece: p => at(0, 0, checker(0, 0, p), ` scale(${28 / RAD})`),
+  arrow: () => line('M-17 0H15M3 -13L16 0L3 13', DARK),
+  stop: () => `<circle r="25" fill="#fff" stroke="#c9303c" stroke-width="8"/>` + line('M-17 -17L17 17', '#c9303c'),
+  star: () => `<path d="${Array.from({ length: 10 }, (_, k) => { const r = k % 2 ? 13 : 30, t = Math.PI * (k / 5 - .5); return (k ? 'L' : 'M') + (r * Math.cos(t)).toFixed(1) + ' ' + (r * Math.sin(t)).toFixed(1); }).join('')}Z" fill="#fff" stroke="${DARK}" stroke-width="4" stroke-linejoin="round"/>`
+};
+function button(act, label, x, w, icons, fill = '#ffd83d') {
+  const y = H / 2;
+  return `<g data-act="${act}" role="button" tabindex="0" aria-label="${label}"><rect x="${x - w / 2}" y="${y - 40}" width="${w}" height="92" rx="46" fill="#0005"/>
+  <rect class="hit" x="${x - w / 2}" y="${y - 46}" width="${w}" height="92" rx="46" fill="${fill}"/>
+  <g aria-hidden="true">${icons.map(([dx, svg]) => at(x + dx, y, svg)).join('')}</g></g>`;
 }
 function drawButtons(any) {
-  const cx = FR + COL * 3, [f] = FILL[G.turn], ink = INK[G.turn], sub = ['#8fc0e6', '#102c47'];
   if (rolling) return '';
-  if (asking) return button('next', '最初から', cx - 88, 168, '#ffd83d', '#3b0f1c') + button('cancel', '続ける', cx + 88, 168, ...sub);
-  if (G.phase === 'opening') return button('open', G.opening ? '同じ目！もう一度' : '先手を決める', cx, 270, '#ffd83d', '#3b0f1c');
-  if (G.phase === 'roll') return button('roll', 'サイコロを振る', cx, 270, f, ink);
-  if (G.phase === 'over') return button('next', `${COLOR[G.winner]}の勝ち！もう一局`, cx, 330, '#ffd83d', '#3b0f1c');
-  if (!G.undo.length) return any ? '' : button('end', '動けないので交代', cx, 270, f, ink);
-  return any ? button('undo', '戻す', cx, 168, ...sub) : button('undo', '戻す', cx - 88, 168, ...sub) + button('end', '交代', cx + 88, 168, f, ink);
+  const cx = FR + COL * 3, me = G.turn, you = 1 - me, sub = '#8fc0e6';
+  const pass = [[-58, ICON.piece(me)], [0, ICON.arrow()], [58, ICON.piece(you)]]; // 自分の駒 → 相手の駒
+  if (asking) return button('next', '最初からやり直す', cx - 70, 116, [[0, ICON.again()]]) + button('cancel', '続ける', cx + 70, 116, [[0, ICON.close()]], sub);
+  if (G.phase === 'opening') return button('open', G.opening ? '同じ目なのでもう一度振る' : '先手を決める', cx, 200, [[0, ICON.dice(0, 1)]]);
+  if (G.phase === 'roll') return button('roll', 'サイコロを振る', cx, 200, [[0, ICON.dice(me, me)]]);
+  if (G.phase === 'over') return button('next', `${COLOR[G.winner]}の勝ち。もう一局`, cx, 270, [[-82, ICON.star()], [-8, at(0, 0, ICON.piece(G.winner), ' scale(1.25)')], [78, ICON.again()]]);
+  if (!G.undo.length) return any ? '' : button('end', '動ける駒がないので交代', cx, 290, [[-94, ICON.stop()], ...pass.map(([x, s]) => [x + 40, s])]);
+  const undo = x => button('undo', '1手戻す', x, 100, [[0, ICON.undo()]], sub);
+  return any ? undo(cx) : undo(cx - 112) + button('end', '交代', cx + 56, 206, pass);
 }
 
 /* ---- 盤の描画 ---- */
@@ -236,13 +250,13 @@ function rollDice(done) {
   const began = performance.now();
   const frame = now => {
     const t = Math.max(0, now - began);
-    const at = pair();
+    const goal = pair();
     $('rolling').innerHTML = dice.map((d, k) => {
       const u = Math.min(1, t / d.time), left = d.turns * (1 - u) ** 1.6;
       // 面で少し踏みとどまり、角を越えるとパタンと倒れる
       const n = Math.floor(left), f = left - n, ground = Math.min(1, u / .48);
       const q = n + f + (f * f * (3 - 2 * f) - f) * ground;
-      const go = q * DIE, x = at[k][0] - go * Math.cos(rad(d.deg)), y = H / 2 - go * Math.sin(rad(d.deg));
+      const go = q * DIE, x = goal[k][0] - go * Math.cos(rad(d.deg)), y = H / 2 - go * Math.sin(rad(d.deg));
       const roll = q * 90, yaw = d.deg + d.spin * Math.max(0, 1 - u / .48) ** 2;
       const lift = bounce(u) + DIE / 2 * (Math.abs(Math.cos(rad(roll))) + Math.abs(Math.sin(rad(roll))) - 1);
       return shadowSvg(x, y, yaw, lift) + cubeSvg(x, y, roll, yaw, 1 + lift / 260, d.sides, d.p);
