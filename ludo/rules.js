@@ -10,8 +10,6 @@
   for (let k = 0; k < 4; k++) { RING.push(...quarter); quarter = quarter.map(([x, y]) => [14 - y, x]); }
 
   const ringIndex = (color, pos) => (pos >= 0 && pos <= 50 ? (color * 13 + pos) % 52 : null);
-  // 安全マス: 各色のスタートと、その8つ先
-  const isSafe = i => i % 13 === 0 || i % 13 === 8;
   function cell(color, pos) {
     if (pos <= 50) return RING[ringIndex(color, pos)];
     let c = [pos - 50, 7];
@@ -21,25 +19,36 @@
 
   const initial = () => [0, 1, 2, 3].map(() => Array(4).fill(HOME));
 
-  // 動かせる駒の番号
-  function movable(tokens, color, die) {
+  // 選べるルール
+  //   start: 'out'=最初の1個は出た状態 / 'three'=コースに駒がなければ3回まで振れる / 'one'=1回だけ
+  //   block: true なら相手の駒を追い越せない（同じマスに止まって帰すことはできる）
+  //   exact: true ならゴールはぴったりの目だけ。false なら目が余っても入れる
+  const DEFAULTS = { start: 'three', block: false, exact: true };
+
+  const target = (pos, die) => (pos === HOME ? 0 : Math.min(GOAL, pos + die));
+  function movable(tokens, color, die, rule = DEFAULTS) {
+    const wall = new Set(rule.block ? tokens.flatMap((t, c) => (c === color ? [] : t.map(p => ringIndex(c, p)))) : []);
+    wall.delete(null);
     return [0, 1, 2, 3].filter(i => {
       const pos = tokens[color][i];
-      return pos === HOME ? die === 6 : pos + die <= GOAL;
+      if (pos === HOME) return die === 6;
+      if (pos === GOAL || (rule.exact && pos + die > GOAL)) return false;
+      for (let p = pos + 1; p < target(pos, die); p++) if (wall.has(ringIndex(color, p))) return false;
+      return true;
     });
   }
   // 駒を動かす。hits は陣地に帰された相手の駒 [色, 番号]
   function move(tokens, color, i, die) {
-    const next = tokens.map(t => [...t]);
-    const from = tokens[color][i], to = from === HOME ? 0 : from + die;
+    const next = tokens.map(t => [...t]), to = target(tokens[color][i], die);
     next[color][i] = to;
     const hits = [], at = ringIndex(color, to);
-    if (at !== null && !isSafe(at)) next.forEach((t, c) => t.forEach((pos, k) => {
+    if (at !== null) next.forEach((t, c) => t.forEach((pos, k) => {
       if (c !== color && ringIndex(c, pos) === at) { t[k] = HOME; hits.push([c, k]); }
     }));
-    return { tokens: next, to, hits, again: die === 6 || hits.length > 0 || to === GOAL, won: next[color].every(p => p === GOAL) };
+    return { tokens: next, to, hits, again: die === 6, won: next[color].every(p => p === GOAL) };
   }
+  const onCourse = (tokens, color) => tokens[color].some(p => p !== HOME && p !== GOAL);
 
-  const api = { GOAL, HOME, SEATS, RING, ringIndex, isSafe, cell, initial, movable, move };
+  const api = { GOAL, HOME, SEATS, DEFAULTS, RING, ringIndex, cell, initial, movable, move, onCourse };
   if (typeof module !== 'undefined') module.exports = api; else root.Ludo = api;
 })(this);

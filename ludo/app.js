@@ -10,16 +10,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // phase: start（人数を選ぶ） → roll → move → … → over
 let G, busy = false, asking = false, shown = null, thrown = null;
-const blank = () => ({ phase: 'start', seats: [], turn: 0, tokens: L.initial(), die: 0, sixes: 0, tilt: 0 });
+// tries は、駒を出すためにこの番で振った回数
+const blank = () => ({ phase: 'start', seats: [], turn: 0, tokens: L.initial(), die: 0, tries: 0, tilt: 0, rule: { ...L.DEFAULTS, ...G?.rule } });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch {} }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+const RULES = { // 設定の選択肢 [値, 表示]
+  start: [['three', '3回振れる'], ['one', '1回だけ'], ['out', '1個出てる']],
+  block: [[false, 'なし'], [true, 'あり']],
+  exact: [[true, 'ぴったり'], [false, '余ってOK']]
+};
+const RULE_NAME = { start: 'スタート', block: 'ブロック', exact: 'ゴール' };
 const me = () => G.seats[G.turn] ?? 2;
 
 /* ---- 進行 ---- */
-function nextTurn() { Object.assign(G, { turn: (G.turn + 1) % G.seats.length, phase: 'roll', sixes: 0 }); }
+function nextTurn() { Object.assign(G, { turn: (G.turn + 1) % G.seats.length, phase: 'roll', tries: 0 }); }
+// コースに駒がないとき、あと何回振れるか（3回ルール）
+const triesLeft = () => (G.rule.start === 'three' && !L.onCourse(G.tokens, me()) ? 3 - G.tries : 0);
 async function roll() {
   G.die = Dice.roll();
-  G.sixes = G.die === 6 ? G.sixes + 1 : 0;
+  G.tries++;
   G.phase = 'move';
   // 盤の外の広いほうから投げ入れる。縦長の画面では上下から、横長では左右から
   const c = me(), from = tall ? (c < 2 ? 90 : -90) : (c === 0 || c === 3 ? 0 : 180);
@@ -31,11 +40,12 @@ async function roll() {
 // 出た目で動かせる駒を調べる。選ぶ余地がなければ自動で進める
 async function resolve() {
   busy = true;
-  const can = L.movable(G.tokens, me(), G.die);
-  if (G.sixes === 3 || !can.length) { // 3回続けて6が出たら、動かせずに交代
+  const can = L.movable(G.tokens, me(), G.die, G.rule);
+  if (!can.length) {
     draw();
-    await sleep(850);
-    nextTurn();
+    const more = triesLeft() > 0;
+    await sleep(more ? 450 : 850);
+    if (more) G.phase = 'roll'; else nextTurn();
   } else if (new Set(can.map(i => G.tokens[me()][i])).size === 1) {
     draw();
     await sleep(350);
@@ -68,7 +78,14 @@ async function walk(i) {
   busy = false;
 }
 const acts = {
-  begin(n) { G = { ...blank(), phase: 'roll', seats: L.SEATS[n], turn: Dice.random(+n) }; },
+  begin(n) {
+    G = { ...blank(), phase: 'roll', seats: L.SEATS[n], turn: Dice.random(+n) };
+    if (G.rule.start === 'out') for (const c of G.seats) G.tokens[c][0] = 0;
+  },
+  rule(key) {
+    const list = RULES[key].map(r => r[0]);
+    G.rule[key] = list[(list.indexOf(G.rule[key]) + 1) % list.length];
+  },
   roll,
   token: i => walk(+i),
   next() { G = blank(); },
@@ -143,13 +160,17 @@ const ICON = {
 };
 const button = (act, v, label, x, w, svg, fill = '#ffd83d') => `<g data-act="${act}" data-v="${v}" role="button" tabindex="0" aria-label="${label}" transform="translate(${x} 0)"><rect x="${-w / 2}" y="-41" width="${w}" height="96" rx="48" fill="#0006"/><rect class="hit" x="${-w / 2}" y="-48" width="${w}" height="96" rx="48" fill="${fill}"/>${svg}</g>`;
 
+function ruleButton(key, x) {
+  const value = RULES[key].find(r => r[0] === G.rule[key])[1];
+  return `<g data-act="rule" data-v="${key}" role="button" tabindex="0" aria-label="${RULE_NAME[key]}：${value}" transform="translate(${x} 0)"><rect class="hit" x="-94" y="-44" width="188" height="88" rx="24" fill="#8fc0e6"/>
+  <text y="-17" font-size="21" fill="#102c47">${RULE_NAME[key]}</text><text y="15" font-size="29" fill="#102c47">${value}</text></g>`;
+}
 function boardSvg() {
   const sq = (x, y, fill) => `<rect x="${x * U}" y="${y * U}" width="${U}" height="${U}" fill="${fill}" stroke="#c9a877" stroke-width="1.5"/>`;
   let s = `<rect x="${-EDGE}" y="${-EDGE + 8}" width="${S + EDGE * 2}" height="${S + EDGE * 2}" rx="20" fill="#0004"/><rect x="${-EDGE}" y="${-EDGE}" width="${S + EDGE * 2}" height="${S + EDGE * 2}" rx="20" fill="#a4633a"/><rect width="${S}" height="${S}" fill="${CREAM}"/>`;
   L.RING.forEach(([x, y], i) => {
-    const start = i % 13 === 0;
-    s += sq(x, y, start ? C[i / 13][0] : CREAM);
-    if (L.isSafe(i)) s += at((x + .5) * U, (y + .5) * U, star(14, start ? '#fff' : '#e3cfa4', start ? '#0000' : '#b79763', 1.5));
+    s += sq(x, y, i % 13 ? CREAM : C[i / 13][0]);
+    if (i % 13 === 0) s += at((x + .5) * U, (y + .5) * U, line('M-10 0H9M1 -8L9 0L1 8', '#fff', 4.5), ` rotate(${i / 13 * 90})`);
   });
   for (let c = 0; c < 4; c++) {
     for (let p = 51; p < 56; p++) s += sq(...L.cell(c, p), C[c][0]);
@@ -171,10 +192,11 @@ function dieSvg() {
   if (G.phase === 'move') return at(x, y, Dice.still(0, 0, G.die, dieColor(c), false, G.tilt));
   if (busy || asking) return '';
   // 振る前は、陣地のどこを押しても振れる
-  return `<g data-act="roll" role="button" tabindex="0" aria-label="${NAME[c]}の番。サイコロを振る"><rect class="hit" x="${x - 3 * U}" y="${y - 3 * U}" width="${6 * U}" height="${6 * U}" fill="transparent"/>${Dice.still(x, y, G.die || 5, dieColor(c), false, -10)}</g>`;
+  const n = triesLeft(), dots = Array.from({ length: n }, (_, k) => `<circle cx="${x + (k - (n - 1) / 2) * 20}" cy="${y + (c < 2 ? -58 : 58)}" r="6" fill="${C[c][1]}"/>`).join('');
+  return `<g data-act="roll" role="button" tabindex="0" aria-label="${NAME[c]}の番。サイコロを振る${n ? `（あと${n}回）` : ''}"><rect class="hit" x="${x - 3 * U}" y="${y - 3 * U}" width="${6 * U}" height="${6 * U}" fill="transparent"/>${Dice.still(x, y, G.die || 5, dieColor(c), false, -10)}${dots}</g>`;
 }
 function tokensSvg() {
-  const can = G.phase === 'move' && !busy && !asking ? L.movable(G.tokens, me(), G.die) : [];
+  const can = G.phase === 'move' && !busy && !asking ? L.movable(G.tokens, me(), G.die, G.rule) : [];
   const list = G.seats.flatMap(c => [0, 1, 2, 3].map(i => [c, i])).sort((a, b) => (a[0] === me()) - (b[0] === me()));
   return list.map(([c, i]) => {
     const [x, y, k] = spot(c, i), lit = c === me() && can.includes(i);
@@ -185,7 +207,7 @@ function tokensSvg() {
 function overlaySvg() {
   const veil = `<rect width="${W}" height="${H}" fill="#1a060c" opacity=".55"/>`, sub = '#8fc0e6', cx = W / 2, cy = H / 2;
   if (asking) return veil + at(cx, cy, button('home', '', 'ホームに戻る', -130, 112, ICON.home, sub) + button('next', '', '最初からやり直す', 0, 112, ICON.again) + button('cancel', '', '続ける', 130, 112, ICON.close, sub), face(me()));
-  if (G.phase === 'start') return veil + [2, 3, 4].map((n, k) => at(cx, cy + (k - 1) * 124, button('begin', n, `${n}人で遊ぶ`, 0, 290, L.SEATS[n].map((c, j) => at((j - (n - 1) / 2) * 60, 0, pawn(c), ' scale(1.5)')).join('')))).join('');
+  if (G.phase === 'start') return veil + at(cx, cy + 190, Object.keys(RULES).map((key, k) => ruleButton(key, (k - 1) * 200)).join('')) + [2, 3, 4].map((n, k) => at(cx, cy - 200 + k * 116, button('begin', n, `${n}人で遊ぶ`, 0, 290, L.SEATS[n].map((c, j) => at((j - (n - 1) / 2) * 60, 0, pawn(c), ' scale(1.5)')).join('')))).join('');
   if (G.phase === 'over') return veil + at(cx, cy, button('next', '', `${NAME[me()]}の勝ち。もう一局`, 0, 290, at(-86, 0, star(32, '#fff', DARK, 4)) + at(0, 0, pawn(me()), ' scale(2.1)') + at(86, 0, ICON.again)), face(me()));
   return '';
 }

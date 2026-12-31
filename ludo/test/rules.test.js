@@ -31,24 +31,37 @@ test('ゴールはぴったりの目だけ', () => {
   assert.deepEqual(L.movable(t, 0, 2), [0]);
   assert.ok(L.move(t, 0, 0, 2).won);
 });
-test('相手の駒に重なると陣地へ帰し、もう一度振れる', () => {
+test('ゴールの目が余ってもよい設定', () => {
+  const t = set({ 0: [54, 56, 56, 56] }), rule = { ...L.DEFAULTS, exact: false };
+  assert.deepEqual(L.movable(t, 0, 5, rule), [0]);
+  assert.equal(L.move(t, 0, 0, 5).to, 56);
+});
+test('相手の駒に重なると陣地へ帰す。振り直しは6だけ', () => {
   // 色2の位置 p は色0から見て (26+p)%52
-  const r = L.move(set({ 0: [2, -1, -1, -1], 2: [31, -1, -1, -1] }), 0, 0, 3);
+  const t = set({ 0: [2, -1, -1, -1], 2: [31, -1, -1, -1] }), r = L.move(t, 0, 0, 3);
   assert.deepEqual(r.hits, [[2, 0]]);
   assert.equal(r.tokens[2][0], -1);
-  assert.ok(r.again);
+  assert.ok(!r.again);
+  assert.ok(L.move(t, 0, 1, 6).again);
 });
-test('安全マスと自分の色の道では帰されない', () => {
-  assert.deepEqual(L.move(set({ 0: [5, -1, -1, -1], 2: [34, -1, -1, -1] }), 0, 0, 3).hits, []);
+test('スタートのマスでも帰される。自分の色の道では帰されない', () => {
+  assert.deepEqual(L.move(set({ 2: [26, -1, -1, -1] }), 0, 0, 6).hits, [[2, 0]]);
   assert.deepEqual(L.move(set({ 0: [50, -1, -1, -1], 2: [51, -1, -1, -1] }), 0, 0, 1).hits, []);
+});
+test('ブロックあり: 相手を追い越せないが、同じマスには止まれる。自分の駒は越せる', () => {
+  const rule = { ...L.DEFAULTS, block: true }, t = set({ 0: [2, -1, -1, -1], 2: [31, -1, -1, -1] });
+  assert.deepEqual(L.movable(t, 0, 4, rule), []);
+  assert.deepEqual(L.movable(t, 0, 3, rule), [0]);
+  assert.deepEqual(L.movable(t, 0, 4), [0]);
+  assert.deepEqual(L.movable(set({ 0: [2, 4, -1, -1] }), 0, 4, rule), [0, 1]);
 });
 test('ランダムな200局が必ず終わる', () => {
   for (let g = 0; g < 200; g++) {
-    const seats = L.SEATS[2 + g % 3];
+    const seats = L.SEATS[2 + g % 3], rule = { ...L.DEFAULTS, block: g % 2 === 0, exact: g % 5 > 0 };
     let t = L.initial(), k = 0, n = 0, won = false;
     while (!won) {
       assert.ok(++n < 20000);
-      const die = 1 + Math.floor(Math.random() * 6), m = L.movable(t, seats[k], die);
+      const die = 1 + Math.floor(Math.random() * 6), m = L.movable(t, seats[k], die, rule);
       let again = false;
       if (m.length) { const r = L.move(t, seats[k], m[Math.floor(Math.random() * m.length)], die); ({ tokens: t, again, won } = r); }
       assert.ok(t.flat().every(p => p >= -1 && p <= 56));
