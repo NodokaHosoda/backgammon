@@ -4,7 +4,6 @@ body{margin:0;background:#7a4326;overflow:hidden;font-family:"Zen Maru Gothic","
 #board [role=button]:focus{outline:none}
 #board [role=button]:focus-visible .hit{stroke:#fff;stroke-width:5}
 #board text{font-weight:900;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-#board .die{transform-box:fill-box;transform-origin:center}
 /* 読み上げ用。画面には出さない */
 #status{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 /* 縦持ちのスマホ・タブレット: 90度回して横長に使う */
