@@ -7,7 +7,7 @@ const die = () => { // 偏りのない1〜6
 };
 const COLOR = ['白', '赤'];
 
-let G, sel = null, dests = new Map(), anim = null, asking = false;
+let G, sel = null, dests = new Map(), anim = null, asking = false, rolling = false;
 
 // phase: opening（先手決め） → roll → move → … → over
 const freshGame = () => ({
@@ -26,7 +26,7 @@ function restore(d) {
 }
 
 /* ---- 進行 ---- */
-const legal = () => (G.phase === 'move' && G.dice.length ? R.legalMoves(G.board, G.turn, G.dice) : []);
+const legal = () => (!rolling && G.phase === 'move' && G.dice.length ? R.legalMoves(G.board, G.turn, G.dice) : []);
 const expand = r => (r[0] === r[1] ? [r[0], r[0], r[0], r[0]] : [...r]);
 
 function select(from) {
@@ -109,17 +109,20 @@ function checker(x, y, p, cls = '', lit = false) {
   ${lit ? `<circle cx="${x}" cy="${y}" r="${RAD - 2}" fill="none" stroke="#ffb300" stroke-width="7"/>` : ''}</g>`;
 }
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const pipsSvg = (x, v, p) => PIPS[v].map(k => `<circle cx="${x + (k % 3 - 1) * 18}" cy="${H / 2 + (Math.floor(k / 3) - 1) * 18}" r="6.5" fill="${INK[p]}"/>`).join('');
 function dieSvg(x, v, p, used) {
   const y = H / 2;
-  return `<g opacity="${used ? .35 : 1}"><rect x="${x - 32}" y="${y - 27}" width="66" height="66" rx="14" fill="#0004"/>
+  return `<g class="die" opacity="${used ? .35 : 1}"><rect x="${x - 32}" y="${y - 27}" width="66" height="66" rx="14" fill="#0004"/>
   <rect x="${x - 33}" y="${y - 33}" width="66" height="66" rx="14" fill="${FILL[p][0]}" stroke="${FILL[p][1]}" stroke-width="2"/>
-  ${PIPS[v].map(k => `<circle cx="${x + (k % 3 - 1) * 18}" cy="${y + (Math.floor(k / 3) - 1) * 18}" r="6.5" fill="${INK[p]}"/>`).join('')}</g>`;
+  <g class="pips" data-x="${x}" data-p="${p}">${pipsSvg(x, v, p)}</g></g>`;
 }
 function drawDice() {
   const cx = barX() + BAR / 2 + COL * 3;
-  if (G.phase === 'opening') return G.opening ? dieSvg(cx - 40, G.opening[0], 0) + dieSvg(cx + 40, G.opening[1], 1) : '';
+  // 先手決めでは、転がっている間も白と赤を1個ずつ見せる
+  if (G.phase === 'opening' || (rolling && G.opening)) return G.opening ? dieSvg(cx - 40, G.opening[0], 0) + dieSvg(cx + 40, G.opening[1], 1) : '';
   if (!G.roll.length) return '';
-  const all = expand(G.roll), left = [...G.dice];
+  // ゾロ目でも転がすのは2個。止まってから4個にする
+  const all = rolling ? G.roll : expand(G.roll), left = [...G.dice];
   return all.map((v, k) => {
     // ゾロ目は左から順に使用済みにする
     let used;
@@ -138,6 +141,7 @@ function button(act, label, x, w, fill, ink, size = 27) {
 }
 function drawButtons(any) {
   const cx = FR + COL * 3, [f] = FILL[G.turn], ink = INK[G.turn], sub = ['#8fc0e6', '#102c47'];
+  if (rolling) return '';
   if (asking) return button('next', '最初から', cx - 88, 168, '#ffd83d', '#3b0f1c') + button('cancel', '続ける', cx + 88, 168, ...sub);
   if (G.phase === 'opening') return button('open', G.opening ? '同じ目！もう一度' : '先手を決める', cx, 270, '#ffd83d', '#3b0f1c');
   if (G.phase === 'roll') return button('roll', 'サイコロを振る', cx, 270, f, ink);
@@ -158,7 +162,7 @@ function draw() {
     s += `<g ${on ? `data-at="${at}" role="button" tabindex="0"` : ''} aria-label="${COLOR[p]}のゴール ${b.off[p]}個"><rect class="hit" x="${tx}" y="${y}" width="${TRAY}" height="${h}" rx="8" fill="${on ? '#ffd83d' : '#43200f'}"/>
     ${Array.from({ length: b.off[p] }, (_, k) => `<rect x="${tx + 6}" y="${offY(p, k) - 6}" width="${TRAY - 12}" height="11.5" rx="4" fill="${FILL[p][0]}" stroke="${FILL[p][1]}" stroke-width="2"/>`).join('')}</g>`;
   }
-  if (G.phase !== 'opening' && G.phase !== 'over' && !asking) s += `<g data-act="ask" role="button" tabindex="0" aria-label="最初からやり直す"><rect class="hit" x="${tx}" y="${mid - 31}" width="${TRAY}" height="62" rx="18" fill="#a4633a"/>
+  if (G.phase !== 'opening' && G.phase !== 'over' && !asking && !rolling) s += `<g data-act="ask" role="button" tabindex="0" aria-label="最初からやり直す"><rect class="hit" x="${tx}" y="${mid - 31}" width="${TRAY}" height="62" rx="18" fill="#a4633a"/>
     <path d="M${tx + TRAY / 2 + 15} ${mid - 6}a16 16 0 1 0 0 12M${tx + TRAY / 2 + 17} ${mid - 18}v13h-13" fill="none" stroke="#ffe9c8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   for (let i = 0; i < 24; i++) {
     const x = ptX(i), top = isTop(i), y0 = top ? FR : H - FR, y1 = top ? FR + T : H - FR - T, w = COL / 2 - 2;
@@ -189,32 +193,74 @@ function draw() {
     el.animate([{ transform: `translate(${anim.from[0] - x}px,${anim.from[1] - y}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
   }
   anim = null;
-  $('status').textContent = G.phase === 'over' ? `${COLOR[G.winner]}の勝ちです` : G.phase === 'opening' ? '先手を決めてください' : `${COLOR[G.turn]}の番です${G.phase === 'move' ? `。出た目は${G.roll.join('と')}` : ''}`;
+  if (!rolling) $('status').textContent = G.phase === 'over' ? `${COLOR[G.winner]}の勝ちです` : G.phase === 'opening' ? '先手を決めてください' : `${COLOR[G.turn]}の番です${G.phase === 'move' ? `。出た目は${G.roll.join('と')}` : ''}`;
+}
+
+/* ---- サイコロを転がす ---- */
+function rollDice(done) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { draw(); done?.(); return; }
+  rolling = true;
+  select(null);
+  draw();
+  const from = -(COL * 6 + BAR), TIME = 1000;
+  $('board').querySelectorAll('.die').forEach((el, i) => {
+    // 振った人の側から投げ入れ、はずみながら止める。先手決めは白が下、赤が上から
+    const side = (G.opening ? i : G.turn) === 0 ? 1 : -1, spin = (i ? -1 : 1) * side;
+    const at = (x, y, deg, size) => `translate(${x}px,${y}px) rotate(${deg * spin}deg) scale(${size})`;
+    el.animate([
+      { transform: at(from, side * 150, -900, 1.5), easing: 'ease-in' },
+      { transform: at(from * .5, side * 20, -520, .95), offset: .3, easing: 'ease-out' },
+      { transform: at(from * .24, side * -34, -280, 1.25), offset: .5, easing: 'ease-in' },
+      { transform: at(from * .07, side * 8, -95, .95), offset: .72, easing: 'ease-out' },
+      { transform: at(from * .02, side * -6, -30, 1.07), offset: .86, easing: 'ease-in' },
+      { transform: at(0, 0, 0, 1) }
+    ], { duration: TIME, fill: 'backwards' });
+  });
+  // 転がっている間は面を次々に変え、最後は本当の目で止める
+  const faces = [...$('board').querySelectorAll('.pips')].map(el => ({ el, real: el.innerHTML, v: 0 }));
+  const began = performance.now();
+  const flip = setInterval(() => {
+    const stop = performance.now() - began > TIME * .72;
+    for (const f of faces) {
+      f.v = (f.v + 1 + Math.floor(Math.random() * 5)) % 6;
+      f.el.innerHTML = stop ? f.real : pipsSvg(+f.el.dataset.x, f.v + 1, +f.el.dataset.p);
+    }
+    if (stop) clearInterval(flip);
+  }, 75);
+  setTimeout(() => {
+    clearInterval(flip);
+    rolling = false;
+    if (G.phase === 'move') autoSelect();
+    draw();
+    done?.();
+  }, TIME + 150);
 }
 
 /* ---- 操作 ---- */
-function press(g) {
-  if (g.dataset.act) { asking = false; acts[g.dataset.act](); }
+function press(g, done) {
+  if (rolling) return;
+  const act = g.dataset.act;
+  if (act) { asking = false; acts[g.dataset.act](); }
   else {
     const at = +g.dataset.at;
     asking = false;
     if (dests.has(at)) play(dests.get(at));
     else select(at === sel || !legal().some(m => m.from === at) ? null : at);
   }
-  save(); draw();
+  save();
+  if (act === 'open' || act === 'roll') rollDice(done); else { draw(); done?.(); }
 }
 $('board').addEventListener('click', e => {
   const g = e.target.closest('[role=button]');
   if (g) press(g);
-  else if (sel !== null) { autoSelect(); draw(); }
+  else if (sel !== null && !rolling) { autoSelect(); draw(); }
 });
 $('board').addEventListener('keydown', e => {
   const g = e.target.closest('[role=button]');
   if (!g || (e.key !== 'Enter' && e.key !== ' ')) return;
   e.preventDefault();
-  press(g);
   const q = s => $('board').querySelector(s);
-  ((g.dataset.at && q(`[data-at="${g.dataset.at}"]`)) || q('[data-at]') || q('[data-act]:not([data-act=ask])'))?.focus();
+  press(g, () => ((g.dataset.at && q(`[data-at="${g.dataset.at}"]`)) || q('[data-at]') || q('[data-act]:not([data-act=ask])'))?.focus());
 });
 
 function start(data) {
