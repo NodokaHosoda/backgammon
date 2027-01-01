@@ -1,0 +1,32 @@
+*{box-sizing:border-box;min-width:0;min-height:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#4f2814;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;font-weight:900;user-select:none;-webkit-user-select:none}
+button{font:inherit;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:5px solid #fff;outline-offset:-8px}
+svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+#board{position:fixed;inset:0;display:grid;gap:6px;grid-auto-rows:minmax(0,1fr)}
+#board[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.side{position:relative;container-type:size;background:var(--c)}
+.side.turn{rotate:180deg}
+.plus{position:absolute;inset:0;width:100%;background:none;color:#fff}
+.card{position:absolute;inset:14px 14px 84px;display:grid;place-items:center;border-radius:24px;background:var(--d);overflow:hidden;line-height:1;font-size:min(88cqh - 90px,125cqw/var(--len));font-variant-numeric:tabular-nums}
+.card::after{content:"";position:absolute;inset:calc(50% - 2px) 0 auto;height:4px;background:var(--c)}
+.plus:active .card{filter:brightness(1.15)}
+.minus{position:absolute;bottom:14px;left:50%;translate:-50% 0;width:88px;height:56px;padding:0 16px;border-radius:28px;background:#fff4da;color:#3b0f1c}
+.minus:disabled{opacity:.3}
+#open{position:fixed;left:50%;top:50%;translate:-50% -50%;width:60px;height:60px;border-radius:50%;background:#a4633a;color:#ffe9c8;box-shadow:0 0 0 6px #4f2814}
+#open svg{stroke-width:6}
+#board[data-n="3"]~#open{top:33.33%}
+@media (orientation:landscape){
+#board:not([data-n="4"]){grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#board:not([data-n="4"])~#open{top:auto;bottom:10px;translate:-50% 0}
+#board[data-n="3"]~#open{left:33.33%}
+/* 左右に並ぶときは、全員が同じ向きから見る */
+#board:not([data-n="4"]) .side.turn{rotate:none}
+#board:not([data-n="4"])~dialog [data-do=turn]{display:none}
+}
+dialog{border:0;padding:12px;background:none;max-width:100%}
+dialog[open]{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;width:min(420px,100%)}
+dialog::backdrop{background:#1a060cb0}
+dialog button{width:104px;height:88px;padding:14px;border-radius:44px;background:#8fc0e6;color:#102c47}
+dialog .main{background:#ffd83d;color:#3b0f1c}

@@ -29,12 +29,19 @@ function ludoArt() {
   return s + pawn(80, 140, 0) + pawn(500, 260, 2) + pawn(140, 330, 3) + pawn(560, 70, 1) + dice(320, 205, 12, '#fff', '#3b0f1c', [0, 2, 3, 5, 6, 8]);
 }
 
+function scoreArt() {
+  const card = (x, c, d, n) => `<rect x="${x}" width="320" height="400" fill="${c}"/><rect x="${x + 45}" y="62" width="230" height="276" rx="30" fill="#0004"/><rect x="${x + 40}" y="52" width="230" height="276" rx="30" fill="${d}"/><text x="${x + 155}" y="198" font-size="250" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="central">${n}</text><path d="M${x + 40} 190h230" stroke="${c}" stroke-width="7"/>`;
+  return card(0, '#d3343f', '#8a1822', 7) + card(320, '#2f82c8', '#164f82', 5);
+}
+
 /* ---- ゲーム一覧。1行足すとホームに並ぶ ---- */
 const GAMES = [
   { name: 'バックギャモン', path: 'backgammon/index.html', art: backgammonArt,
     playing: () => ['roll', 'move', 'double'].includes(saved('backgammon-v1')?.phase) },
   { name: 'ルドー', path: 'ludo/index.html', art: ludoArt,
-    playing: () => ['roll', 'move'].includes(saved('ludo-v1')?.phase) }
+    playing: () => ['roll', 'move'].includes(saved('ludo-v1')?.phase) },
+  { name: 'スコアボード', path: 'scoreboard/index.html', art: scoreArt,
+    playing: () => !!saved('scoreboard-v1')?.scores?.some(v => v > 0) }
 ];
 
 function show() {
